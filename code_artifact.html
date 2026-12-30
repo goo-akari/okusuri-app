@@ -856,11 +856,64 @@
     .toast.is-visible {
       opacity: 1;
     }
+
+    /* 未設定の端末だけに表示する初回案内 */
+    [hidden] { display: none !important; }
+    .welcome-card {
+      width: 100%;
+      max-width: 440px;
+      margin: min(7vh, 50px) auto 0;
+      background-color: var(--surface-color);
+      border: 2px solid #d1e1e0;
+      border-radius: 24px;
+      padding: 24px 22px;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(15, 70, 74, .09);
+    }
+    .welcome-icon {
+      background-color: #e3f3f2;
+      color: #0f766e;
+      border-radius: 20px;
+      width: 72px;
+      height: 72px;
+      display: grid;
+      place-items: center;
+      margin: 0 auto 16px;
+      font-size: 30px;
+      font-weight: 900;
+    }
+    .welcome-title { font-size: 1.65rem; color: #174d57; line-height: 1.35; margin-bottom: 12px; font-weight: 900; }
+    .welcome-intro { font-size: 1.13rem; font-weight: 700; line-height: 1.65; margin-bottom: 16px; }
+    .welcome-instruction {
+      background: #eef7f7;
+      border: 1px solid #c8e8e5;
+      border-radius: 14px;
+      padding: 14px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      line-height: 1.65;
+      margin-bottom: 16px;
+    }
+    .welcome-note { color: #475569; font-size: .88rem; line-height: 1.65; margin-top: 13px; }
+    #welcome-existing-log { background: #fffbeb; border: 1px solid #facc15; color: #854d0e; border-radius: 12px; padding: 12px; margin-bottom: 14px; font-size: .92rem; font-weight: 700; line-height: 1.6; }
+    .settings-intro { background: #edf7f7; color: #14545a; padding: 12px; border-radius: 12px; font-size: .92rem; line-height: 1.6; margin-bottom: 12px; font-weight: 700; }
+    .settings-error { background: #fef2f2; color: #991b1b; border: 1px solid #fca5a5; border-radius: 12px; padding: 12px; margin-bottom: 12px; font-size: .95rem; font-weight: 800; line-height: 1.5; }
   </style>
 </head>
 <body>
 
-  <main class="app-container">
+  <!-- 初回案内：服薬内容を登録するまでは記録ボタンを表示しない -->
+  <section id="welcome-screen" class="welcome-card" aria-labelledby="welcome-title" hidden>
+    <div class="welcome-icon" aria-hidden="true">✓</div>
+    <h1 id="welcome-title" class="welcome-title">お薬・目薬<br>かんたん記録</h1>
+    <p class="welcome-intro">毎日の服薬を記録し、<br>飲み忘れや重複を防ぐための<br>記録補助アプリです。</p>
+    <p class="welcome-instruction">はじめに、ご自分の服薬内容を<br>登録してください。</p>
+    <p id="welcome-existing-log" hidden>以前の記録が残っています。<br>以前と同じ枠数・順番で設定してください。記録は消去されません。</p>
+    <button id="btn-start-setup" type="button" class="modal-btn modal-btn-save">自分の服薬内容を設定する</button>
+    <p class="welcome-note">設定と記録は、このブラウザ内に保存されます。<br>服薬の内容・間隔は医師・薬剤師の指示に従ってください。</p>
+  </section>
+
+  <main id="home-screen" class="app-container" hidden>
     <!-- ヘッダー -->
     <header class="app-header">
       <div class="header-top">
@@ -877,7 +930,7 @@
           </button>
         </div>
       </div>
-      <div id="status-summary" class="status-summary">今日はあと 3 回</div>
+      <div id="status-summary" class="status-summary"></div>
     </header>
 
     <!-- 定期薬ボタン群（設定に応じて1〜4枠を動的生成） -->
@@ -942,6 +995,7 @@
         <button id="btn-settings-close" type="button" class="modal-close-x">閉じる</button>
       </div>
 
+      <div id="settings-intro" class="settings-intro" hidden>服薬回数を選び、各枠のタイミングと薬の内容を入力してください。処方に合わせて設定し、最後に「設定を保存する」を押してください。</div>
       <div class="setting-block">
         <div class="setting-block-title">定期薬の枠数（1日何回か）</div>
         <div id="slot-count-selector" class="count-selector">
@@ -962,6 +1016,7 @@
         <div id="settings-prn-items" style="margin-top: 8px;"></div>
       </div>
 
+      <div id="settings-error" class="settings-error" role="alert" hidden></div>
       <div class="modal-actions">
         <button id="btn-settings-save" type="button" class="modal-btn modal-btn-save">
           設定を保存する
@@ -1020,15 +1075,12 @@
          ====================================================================== */
       function createDefaultSettings() {
         return {
-          slotCount: 3,
-          slots: [
-            { label: '最初の食事後', content: '飲み薬3錠＋目薬A', waitMinutes: 0 },
-            { label: '夕方・夜', content: '目薬A（2回目）', waitMinutes: 0 },
-            { label: '就寝前', content: '目薬B', waitMinutes: 7 },
-            { label: '寝る前など', content: 'お薬の内容', waitMinutes: 0 }
-          ],
-          prnEnabled: true,
-          prnItems: ['痛み止め', '喘息の吸入薬', '座薬・浣腸']
+          slotCount: 1,
+          slots: Array.from({ length: 4 }, function () {
+            return { label: '', content: '', waitMinutes: 0 };
+          }),
+          prnEnabled: false,
+          prnItems: ['', '', '']
         };
       }
 
@@ -1075,26 +1127,30 @@
       function loadSettings() {
         try {
           var raw = localStorage.getItem(SETTINGS_KEY);
-          if (!raw) return createDefaultSettings();
+          if (!raw) return null; // 未設定：初回案内へ
           var parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.slots) ||
+              !Number.isInteger(parsed.slotCount) || parsed.slotCount < 1 || parsed.slotCount > 4) return null;
+          if (parsed.slots.slice(0, parsed.slotCount).some(function (slot) { return !slot || typeof slot !== 'object'; }) ||
+              parsed.slots.length < parsed.slotCount) return null;
           var def = createDefaultSettings();
-          if (!parsed || !Array.isArray(parsed.slots)) return def;
           while (parsed.slots.length < 4) {
             parsed.slots.push(def.slots[parsed.slots.length]);
           }
-          if (!Array.isArray(parsed.prnItems)) {
-            parsed.prnItems = def.prnItems;
-          }
+          if (!Array.isArray(parsed.prnItems)) parsed.prnItems = def.prnItems;
           return parsed;
         } catch (e) {
-          return createDefaultSettings();
+          return null;
         }
       }
 
       function saveSettings(s) {
         try {
           localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
-        } catch (e) {}
+          return true;
+        } catch (e) {
+          return false;
+        }
       }
 
       function loadLogs() {
@@ -1152,7 +1208,7 @@
       }
 
       function hasActiveWait() {
-        if (document.hidden) return false;
+        if (!settings || document.hidden) return false;
         var dayLog = ensureDayLog(toDateKey(getLogicalDateObj(0)));
         for (var i = 1; i < settings.slotCount; i++) {
           if (getWaitInfoForSlot(i, dayLog)) return true;
@@ -1220,6 +1276,7 @@
       }
 
       function renderHome() {
+        if (!settings) return;
         var todayObj = getLogicalDateObj(0);
         var todayKey = toDateKey(todayObj);
         var dayLog = ensureDayLog(todayKey);
@@ -1504,9 +1561,9 @@
               '<div class="setting-block-title">' + CIRCLE_NUMS[idx] + ' の設定</div>' +
               '<label class="field-label">タイミング（候補を押すか自由入力）</label>' +
               '<div class="chip-row">' + chipHtml + '</div>' +
-              '<input type="text" class="text-input" data-field="label" data-idx="' + idx + '" value="' + escapeHtml(slot.label) + '" placeholder="例：最初の食事後">' +
+              '<input type="text" class="text-input" data-field="label" data-idx="' + idx + '" value="' + escapeHtml(slot.label) + '" placeholder="例：朝食後">' +
               '<label class="field-label">薬の内容</label>' +
-              '<input type="text" class="text-input" data-field="content" data-idx="' + idx + '" value="' + escapeHtml(slot.content) + '" placeholder="例：飲み薬3錠＋目薬A">' +
+              '<input type="text" class="text-input" data-field="content" data-idx="' + idx + '" value="' + escapeHtml(slot.content) + '" placeholder="薬の名前・内容を入力">' +
               waitFieldHtml;
 
             container.appendChild(block);
@@ -1560,10 +1617,55 @@
         }
       }
 
+      function showInitialScreen() {
+        document.getElementById('welcome-screen').hidden = Boolean(settings);
+        document.getElementById('home-screen').hidden = !settings;
+        if (!settings) {
+          document.getElementById('welcome-existing-log').hidden =
+            !Object.keys(logs || {}).some(function (key) {
+              var day = logs[key];
+              return day && ((day.slots && Object.keys(day.slots).length > 0) ||
+                (Array.isArray(day.prn) && day.prn.length > 0));
+            });
+          stopCountdownTimer();
+        } else {
+          renderHome();
+        }
+      }
+
+      function showSettingsError(message) {
+        var el = document.getElementById('settings-error');
+        el.textContent = message || '';
+        el.hidden = !message;
+        if (message) el.scrollIntoView({ block: 'nearest' });
+      }
+
       function openSettingsModal() {
-        draftSettings = JSON.parse(JSON.stringify(settings));
+        draftSettings = JSON.parse(JSON.stringify(settings || createDefaultSettings()));
+        document.getElementById('settings-intro').hidden = Boolean(settings);
+        showSettingsError('');
         renderSettingsForm();
         openModal('modal-settings');
+        document.querySelector('#modal-settings .modal-card').scrollTop = 0;
+      }
+
+      function validateDraftSettings() {
+        for (var i = 0; i < draftSettings.slotCount; i++) {
+          var slot = draftSettings.slots[i];
+          slot.label = String(slot.label || '').trim();
+          slot.content = String(slot.content || '').trim();
+          if (!slot.label || !slot.content) {
+            return CIRCLE_NUMS[i] + ' のタイミングと薬の内容を入力してください。';
+          }
+          if (!Number.isFinite(Number(slot.waitMinutes)) ||
+              Number(slot.waitMinutes) < 0 || Number(slot.waitMinutes) > 120) {
+            return CIRCLE_NUMS[i] + ' の間隔は0〜120分で入力してください。';
+          }
+        }
+        if (draftSettings.prnEnabled && !draftSettings.prnItems.some(function (name) {
+          return String(name || '').trim();
+        })) return '臨時薬の名前を入力するか、臨時薬を使うチェックを外してください。';
+        return '';
       }
 
       /* ======================================================================
@@ -1673,6 +1775,7 @@
         showToast('本日分をリセットしました');
       });
 
+      document.getElementById('btn-start-setup').addEventListener('click', openSettingsModal);
       document.getElementById('btn-open-settings').addEventListener('click', openSettingsModal);
       document.getElementById('btn-settings-close').addEventListener('click', function () {
         closeModal('modal-settings');
@@ -1688,16 +1791,27 @@
         document.getElementById('settings-prn-items').style.display = draftSettings.prnEnabled ? 'block' : 'none';
       });
       document.getElementById('btn-settings-save').addEventListener('click', function () {
-        settings = JSON.parse(JSON.stringify(draftSettings));
-        saveSettings(settings);
-        renderHome();
+        var error = validateDraftSettings();
+        if (error) {
+          showSettingsError(error);
+          return;
+        }
+        var next = JSON.parse(JSON.stringify(draftSettings));
+        if (!saveSettings(next)) {
+          showSettingsError('設定を保存できませんでした。このブラウザの保存機能を確認してください。');
+          return;
+        }
+        settings = next;
+        showSettingsError('');
         closeModal('modal-settings');
+        showInitialScreen();
         showToast('設定を保存しました');
       });
       document.getElementById('btn-settings-default').addEventListener('click', function () {
         draftSettings = createDefaultSettings();
         renderSettingsForm();
-        showToast('初期設定に戻しました（保存で確定）');
+        showSettingsError('');
+        showToast('入力内容を空欄に戻しました（保存で確定）');
       });
 
       document.getElementById('btn-open-history').addEventListener('click', function () {
@@ -1723,8 +1837,8 @@
         }
       });
 
-      // 初期描画
-      renderHome();
+      // 初期描画：保存済みの設定がある場合だけ通常画面へ
+      showInitialScreen();
     })();
   </script>
 </body>

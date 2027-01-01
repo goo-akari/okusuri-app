@@ -828,6 +828,43 @@
       color: #1d4ed8;
     }
 
+    /* 後日追記：通常の緑色とは別の紫色と文字で区別する */
+    .backfill-badge {
+      display: inline-block;
+      background: #ede9fe;
+      color: #5b21b6;
+      border: 1px solid #c4b5fd;
+      border-radius: 999px;
+      padding: 1px 7px;
+      font-size: .73rem;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .history-status-group { flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+    .history-help { color: #475569; font-size: .82rem; line-height: 1.55; margin-bottom: 10px; }
+    .detail-line { align-items: center; }
+    .detail-retro { background: #f5f0ff; border: 1px solid #ddd6fe; border-radius: 10px; padding: 8px; margin: 5px 0; }
+    .retro-value { color: #5b21b6; font-weight: 800; font-size: .9rem; }
+    .retro-meta { font-size: .76rem; color: #6d547c; margin-top: 3px; }
+    .retro-actions { display: flex; justify-content: flex-end; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .retro-btn { color: #5b21b6; background: #f5f0ff; border: 1.5px solid #c4b5fd;
+      border-radius: 9px; padding: 7px 9px; font-size: .82rem; font-weight: 800; cursor: pointer; white-space: nowrap; }
+    .retro-btn:active { background: #ede9fe; }
+    .retro-remove { background: transparent; color: #7c3a54; border-color: #e0bbc7; font-size: .75rem; }
+    .retro-target { background: #f5f0ff; color: #45227c; padding: 12px; border-radius: 12px; margin-bottom: 14px;
+      font-weight: 800; line-height: 1.6; overflow-wrap: anywhere; }
+    .retro-note { font-size: .9rem; line-height: 1.6; color: #475569; margin: 10px 0 14px; }
+    .retro-options { display: flex; flex-direction: column; gap: 9px; margin-bottom: 12px; }
+    .retro-choice { display: flex; align-items: center; gap: 10px; border: 1.5px solid #cbd5e1;
+      border-radius: 11px; padding: 10px 12px; font-weight: 800; cursor: pointer; }
+    .retro-choice input, .retro-confirm input { width: 21px; height: 21px; accent-color: #6d28d9; flex-shrink: 0; }
+    .retro-confirm { display: flex; align-items: flex-start; gap: 10px; background: #fff8e6; padding: 12px;
+      border-radius: 12px; font-size: .94rem; line-height: 1.6; font-weight: 700; cursor: pointer; }
+    .retro-save { background: #6d28d9; color: #fff; }
+    .retro-save:disabled { background: #cbd5e1; color: #475569; cursor: not-allowed; }
+    .retro-error { background: #fef2f2; color: #991b1b; padding: 10px; border-radius: 10px; margin-top: 10px; font-size: .9rem; font-weight: 800; }
+
+
     /* ==========================================================================
        トースト（完全無音の短い視覚通知）
        ========================================================================== */
@@ -1047,9 +1084,53 @@
         <span class="legend-item"><span class="dot dot-part"></span>一部済</span>
         <span class="legend-item"><span class="dot dot-none"></span>未記録</span>
         <span class="legend-item"><span class="prn-badge-sample">臨 1</span>頓服</span>
+        <span class="legend-item"><span class="backfill-badge">追記</span>後日入力</span>
       </div>
+      <p class="history-help">過去の日付を押すと詳細を表示します。実際に服薬したのに記録を忘れた定期薬だけ、後日追記できます。</p>
 
       <div id="history-list" class="history-list"></div>
+    </div>
+  </div>
+
+  <!-- 過去の服薬記録を追記（服薬を促す操作ではない） -->
+  <div id="modal-backfill" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="backfill-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="backfill-title" class="modal-title">過去の記録を追記</h2>
+        <button id="btn-backfill-close" type="button" class="modal-close-x">閉じる</button>
+      </div>
+      <div id="backfill-target" class="retro-target"></div>
+      <p class="retro-note">実際に服薬したことが確かな場合のみ追加してください。飲んだか分からない場合は未記録のままにしてください。</p>
+      <div class="retro-options" role="group" aria-label="実際に服薬した時刻">
+        <label class="retro-choice"><input type="radio" name="backfill-precision" value="exact">正確な時刻が分かる</label>
+        <label class="retro-choice"><input type="radio" name="backfill-precision" value="approx">おおよその時刻が分かる</label>
+        <label class="retro-choice"><input type="radio" name="backfill-precision" value="unknown">時刻は不明</label>
+      </div>
+      <div id="backfill-time-wrap" hidden>
+        <label class="field-label" for="backfill-time">服薬した時刻（24時間制）</label>
+        <input id="backfill-time" type="time" class="text-input">
+        <p class="retro-note">午前0時〜2時59分は、選んだ日付の翌日の深夜として記録します。</p>
+      </div>
+      <label class="retro-confirm"><input id="backfill-confirm" type="checkbox">この内容の薬を実際に服薬したことを確認しました。当時の服薬内容・枠も表示と一致しています。</label>
+      <div id="backfill-error" class="retro-error" role="alert" hidden></div>
+      <div class="modal-actions">
+        <button id="btn-backfill-save" type="button" class="modal-btn retro-save" disabled>追記として保存する</button>
+        <button id="btn-backfill-cancel" type="button" class="modal-btn modal-btn-secondary">キャンセル</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 後日追記だけの取消確認 -->
+  <div id="modal-backfill-remove" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="backfill-remove-title">
+    <div class="modal-card">
+      <div class="modal-header"><h2 id="backfill-remove-title" class="modal-title">追記を取り消す</h2></div>
+      <div id="backfill-remove-target" class="retro-target"></div>
+      <p class="retro-note">この後日追記だけを取り消し、未記録に戻します。ほかの服薬記録は変更しません。</p>
+      <div id="backfill-remove-error" class="retro-error" role="alert" hidden></div>
+      <div class="modal-actions">
+        <button id="btn-backfill-remove-ok" type="button" class="modal-btn modal-btn-danger">この追記を取り消す</button>
+        <button id="btn-backfill-remove-cancel" type="button" class="modal-btn modal-btn-secondary">キャンセル</button>
+      </div>
     </div>
   </div>
 
@@ -1069,6 +1150,9 @@
       var toastTimerId = null;
       var pendingForceSlotIndex = null;
       var currentHistoryDays = 7;
+      var pendingBackfill = null;
+      var pendingBackfillRemoval = null;
+      var expandedHistoryDates = new Set();
 
       /* ======================================================================
          デフォルト設定
@@ -1165,7 +1249,8 @@
       function saveLogs(allLogs) {
         try {
           localStorage.setItem(LOGS_KEY, JSON.stringify(allLogs));
-        } catch (e) {}
+          return true;
+        } catch (e) { return false; }
       }
 
       var settings = loadSettings();
@@ -1671,6 +1756,156 @@
       /* ======================================================================
          記録モーダル（1週間／2週間／1か月）
          ====================================================================== */
+      // 保存形式は既存の slots / prn を維持し、後日追記だけを別マップに保存。
+      // 不明時刻に架空のタイムスタンプを入れない。
+      function isBackfillDate(key) {
+        for (var offset = 1; offset < 30; offset++) {
+          if (key === toDateKey(getLogicalDateObj(-offset))) return true;
+        }
+        return false;
+      }
+
+      function getHistoryPlan(dayLog) {
+        if (dayLog && Array.isArray(dayLog.backfillPlan) &&
+            dayLog.backfillPlan.length >= 1 && dayLog.backfillPlan.length <= 4 &&
+            dayLog.backfillPlan.every(function (slot) { return slot && typeof slot === 'object'; })) {
+          return dayLog.backfillPlan;
+        }
+        return settings.slots.slice(0, settings.slotCount).map(function (slot) {
+          return { label: String(slot.label || ''), content: String(slot.content || '') };
+        });
+      }
+
+      function retroRecord(dayLog, idx) {
+        return dayLog && dayLog.backfills && dayLog.backfills[idx] || null;
+      }
+
+      function retroTimeText(rec) {
+        if (rec.precision === 'unknown' || !rec.time) return '時刻不明';
+        var dayPrefix = Number(rec.time.slice(0, 2)) < 3 ? '翌日 ' : '';
+        return dayPrefix + rec.time + (rec.precision === 'approx' ? '頃' : '');
+      }
+
+      function enteredDateText(ts) {
+        var d = new Date(ts);
+        return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + formatTime(ts);
+      }
+
+      function backfillTargetText(key, idx, slot) {
+        return key.replace(/-/g, '/') + '　' + CIRCLE_NUMS[idx] + ' ' +
+          (slot.label || '服薬枠') + '\n' + (slot.content || '薬の内容未設定');
+      }
+
+      function readLogsForBackfill() {
+        try {
+          var raw = localStorage.getItem(LOGS_KEY);
+          var result = raw ? JSON.parse(raw) : {};
+          return result && typeof result === 'object' && !Array.isArray(result) ? result : null;
+        } catch (e) { return null; }
+      }
+
+      // 追記では保存直前に既存データを読み直し、通常記録や別タブの追記を上書きしない。
+      function saveBackfill(key, idx, precision, time, confirmed, expectedSlot) {
+        if (!isBackfillDate(key)) return '本日より前の、表示対象期間内の日付を選んでください。';
+        if (!confirmed) return '服薬したことと内容を確認してください。';
+        if (['exact', 'approx', 'unknown'].indexOf(precision) < 0) return '時刻の分かり方を選択してください。';
+        if (precision !== 'unknown' && !/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(time)) return '服薬した時刻を入力してください。';
+        var latest = readLogsForBackfill();
+        if (!latest) return '記録を読み込めませんでした。再読み込みしてください。';
+        var day = latest[key] || { slots: {}, prn: [] };
+        var plan = getHistoryPlan(day);
+        var slot = plan[idx];
+        if (!Number.isInteger(idx) || idx < 0 || !slot || !slot.label || !slot.content ||
+            (expectedSlot && (slot.label !== expectedSlot.label || slot.content !== expectedSlot.content))) {
+          return '服薬内容が確認できません。記録画面を開き直してください。';
+        }
+        if ((day.slots && day.slots[idx]) || retroRecord(day, idx)) return 'この枠には既に記録があります。上書きはできません。';
+        if (!Array.isArray(day.backfillPlan)) day.backfillPlan = plan;
+        if (!day.backfills || typeof day.backfills !== 'object') day.backfills = {};
+        day.backfills[idx] = {
+          precision: precision,
+          time: precision === 'unknown' ? null : time,
+          enteredAt: Date.now(),
+          label: slot.label,
+          content: slot.content
+        };
+        latest[key] = day;
+        if (!saveLogs(latest)) return '保存できませんでした。ブラウザの保存機能を確認してください。';
+        logs = latest;
+        return '';
+      }
+
+      function removeBackfill(key, idx, enteredAt) {
+        if (!isBackfillDate(key)) return '表示対象期間外の日付です。';
+        var latest = readLogsForBackfill();
+        if (!latest) return '記録を読み込めませんでした。';
+        var day = latest[key];
+        var rec = retroRecord(day, idx);
+        if (!rec || rec.enteredAt !== enteredAt) return '追記が変更されています。記録画面を開き直してください。';
+        delete day.backfills[idx];
+        if (Object.keys(day.backfills).length === 0) {
+          delete day.backfills;
+          delete day.backfillPlan;
+        }
+        if (!saveLogs(latest)) return '保存できませんでした。';
+        logs = latest;
+        return '';
+      }
+
+      function showRetroError(id, message) {
+        var el = document.getElementById(id);
+        el.textContent = message || '';
+        el.hidden = !message;
+      }
+
+      function selectedPrecision() {
+        var radio = document.querySelector('input[name="backfill-precision"]:checked');
+        return radio ? radio.value : '';
+      }
+
+      function syncBackfillForm() {
+        var type = selectedPrecision();
+        var timeInput = document.getElementById('backfill-time');
+        var knownTime = type === 'exact' || type === 'approx';
+        document.getElementById('backfill-time-wrap').hidden = !knownTime;
+        document.getElementById('btn-backfill-save').disabled =
+          !document.getElementById('backfill-confirm').checked ||
+          !(type === 'unknown' || (knownTime && /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(timeInput.value)));
+        showRetroError('backfill-error', '');
+      }
+
+      function openBackfill(key, idx) {
+        if (!isBackfillDate(key)) return;
+        var day = logs[key] || {};
+        var slot = getHistoryPlan(day)[idx];
+        if (!slot || !slot.label || !slot.content || (day.slots && day.slots[idx]) || retroRecord(day, idx)) return;
+        pendingBackfill = { key: key, idx: idx, slot: { label: slot.label, content: slot.content } };
+        document.getElementById('backfill-target').textContent = backfillTargetText(key, idx, slot);
+        document.getElementById('backfill-target').style.whiteSpace = 'pre-line';
+        document.querySelectorAll('input[name="backfill-precision"]').forEach(function (radio) { radio.checked = false; });
+        document.getElementById('backfill-confirm').checked = false;
+        document.getElementById('backfill-time').value = '';
+        syncBackfillForm();
+        openModal('modal-backfill');
+      }
+
+      function closeBackfill() {
+        pendingBackfill = null;
+        closeModal('modal-backfill');
+      }
+
+      function openBackfillRemoval(key, idx) {
+        var day = logs[key] || {};
+        var rec = retroRecord(day, idx);
+        if (!rec || !isBackfillDate(key)) return;
+        pendingBackfillRemoval = { key: key, idx: idx, enteredAt: rec.enteredAt };
+        var target = document.getElementById('backfill-remove-target');
+        target.textContent = backfillTargetText(key, idx, rec) + '\n' + retroTimeText(rec);
+        target.style.whiteSpace = 'pre-line';
+        showRetroError('backfill-remove-error', '');
+        openModal('modal-backfill-remove');
+      }
+
       function renderHistory() {
         document.querySelectorAll('.range-tab').forEach(function (tab) {
           tab.classList.toggle('is-active', Number(tab.getAttribute('data-days')) === currentHistoryDays);
@@ -1683,14 +1918,18 @@
           var d = getLogicalDateObj(-offset);
           var key = toDateKey(d);
           var dayLog = logs[key] || { slots: {}, prn: [] };
-
+          var plan = getHistoryPlan(dayLog);
           var doneCount = 0;
-          for (var i = 0; i < settings.slotCount; i++) {
-            if (dayLog.slots && dayLog.slots[i]) doneCount++;
+          var backfillCount = 0;
+          for (var i = 0; i < plan.length; i++) {
+            var normal = dayLog.slots && dayLog.slots[i];
+            var late = retroRecord(dayLog, i);
+            if (normal || late) doneCount++;
+            if (!normal && late) backfillCount++;
           }
 
           var dotClass = 'dot-none';
-          if (doneCount >= settings.slotCount && settings.slotCount > 0) {
+          if (doneCount >= plan.length && plan.length > 0) {
             dotClass = 'dot-all';
           } else if (doneCount > 0) {
             dotClass = 'dot-part';
@@ -1701,17 +1940,29 @@
             ? '<span class="prn-badge-sample">臨 ' + prnCount + '</span>'
             : '';
 
-          // 詳細HTML
+          var retroBadgeHtml = backfillCount > 0 ? '<span class="backfill-badge">追記 ' + backfillCount + '</span>' : '';
+          // 詳細HTML。過去の未記録枠だけに追記ボタンを出す。
           var detailHtml = '';
-          for (var s = 0; s < settings.slotCount; s++) {
+          for (var s = 0; s < plan.length; s++) {
             var ts = dayLog.slots ? dayLog.slots[s] : null;
-            detailHtml +=
-              '<div class="detail-line">' +
-                '<span>' + CIRCLE_NUMS[s] + ' ' + escapeHtml(settings.slots[s].label) + '</span>' +
-                (ts
-                  ? '<span class="detail-time">' + formatTime(ts) + '</span>'
-                  : '<span class="detail-time is-missed">未記録</span>') +
-              '</div>';
+            var late = retroRecord(dayLog, s);
+            var label = CIRCLE_NUMS[s] + ' ' + escapeHtml(late && !ts ? late.label : plan[s].label);
+            if (ts) {
+              detailHtml += '<div class="detail-line"><span>' + label + '</span><span class="detail-time">' + formatTime(ts) + '</span></div>';
+            } else if (late) {
+              detailHtml += '<div class="detail-retro"><div class="detail-line"><span>' + label + '</span><span class="backfill-badge">後日追記</span></div>' +
+                '<div class="detail-line"><span class="retro-meta">' + escapeHtml(late.content) + '</span><span class="retro-value">' + escapeHtml(retroTimeText(late)) + '</span></div>' +
+                '<div class="detail-line"><span class="retro-meta">追記日時：' + enteredDateText(late.enteredAt) + '</span>' +
+                (offset > 0 ? '<button type="button" class="retro-btn retro-remove" data-backfill-remove="' + s + '">追記を取消</button>' : '') +
+                '</div></div>';
+            } else {
+              detailHtml += '<div class="detail-line"><span>' + label + '</span><span class="retro-actions"><span class="detail-time is-missed">未記録</span>' +
+                (offset > 0 && plan[s].label && plan[s].content ? '<button type="button" class="retro-btn" data-backfill-slot="' + s + '">追記する</button>' : '') +
+                '</span></div>';
+            }
+          }
+          if (offset > 0 && !dayLog.backfillPlan) {
+            detailHtml += '<p class="retro-meta">枠の表示は現在の設定です。当時の内容と異なる場合は追記しないでください。</p>';
           }
 
           if (prnCount > 0) {
@@ -1726,23 +1977,34 @@
           }
 
           var row = document.createElement('div');
-          row.className = 'history-row';
+          row.className = 'history-row' + (expandedHistoryDates.has(key) ? ' is-expanded' : '');
           row.innerHTML =
             '<button type="button" class="history-row-head">' +
               '<span class="history-date">' + (offset === 0 ? '今日 ' : '') + (d.getMonth() + 1) + '/' + d.getDate() + '（' + ['日','月','火','水','木','金','土'][d.getDay()] + '）</span>' +
               '<div class="history-status-group">' +
                 prnBadgeHtml +
-                '<span class="history-fraction">' + doneCount + '/' + settings.slotCount + '</span>' +
+                retroBadgeHtml +
+                '<span class="history-fraction">' + doneCount + '/' + plan.length + '</span>' +
                 '<span class="dot ' + dotClass + '"></span>' +
               '</div>' +
             '</button>' +
             '<div class="history-detail">' + detailHtml + '</div>';
 
-          row.querySelector('.history-row-head').addEventListener('click', (function (targetRow) {
+          row.querySelector('.history-row-head').addEventListener('click', (function (targetRow, dateKey) {
             return function () {
               targetRow.classList.toggle('is-expanded');
+              if (targetRow.classList.contains('is-expanded')) expandedHistoryDates.add(dateKey);
+              else expandedHistoryDates.delete(dateKey);
             };
-          })(row));
+          })(row, key));
+          (function (dateKey, targetRow) {
+            targetRow.querySelectorAll('[data-backfill-slot]').forEach(function (btn) {
+              btn.addEventListener('click', function () { openBackfill(dateKey, Number(btn.getAttribute('data-backfill-slot'))); });
+            });
+            targetRow.querySelectorAll('[data-backfill-remove]').forEach(function (btn) {
+              btn.addEventListener('click', function () { openBackfillRemoval(dateKey, Number(btn.getAttribute('data-backfill-remove'))); });
+            });
+          })(key, row);
 
           listEl.appendChild(row);
         }
@@ -1814,7 +2076,42 @@
         showToast('入力内容を空欄に戻しました（保存で確定）');
       });
 
+      document.querySelectorAll('input[name="backfill-precision"]').forEach(function (radio) {
+        radio.addEventListener('change', syncBackfillForm);
+      });
+      document.getElementById('backfill-time').addEventListener('input', syncBackfillForm);
+      document.getElementById('backfill-confirm').addEventListener('change', syncBackfillForm);
+      document.getElementById('btn-backfill-close').addEventListener('click', closeBackfill);
+      document.getElementById('btn-backfill-cancel').addEventListener('click', closeBackfill);
+      document.getElementById('btn-backfill-save').addEventListener('click', function () {
+        if (!pendingBackfill) return;
+        var p = pendingBackfill;
+        var error = saveBackfill(p.key, p.idx, selectedPrecision(), document.getElementById('backfill-time').value,
+          document.getElementById('backfill-confirm').checked, p.slot);
+        if (error) { showRetroError('backfill-error', error); return; }
+        expandedHistoryDates.add(p.key);
+        closeBackfill();
+        renderHistory();
+        showToast('後日追記を保存しました');
+      });
+      document.getElementById('btn-backfill-remove-cancel').addEventListener('click', function () {
+        pendingBackfillRemoval = null;
+        closeModal('modal-backfill-remove');
+      });
+      document.getElementById('btn-backfill-remove-ok').addEventListener('click', function () {
+        if (!pendingBackfillRemoval) return;
+        var p = pendingBackfillRemoval;
+        var error = removeBackfill(p.key, p.idx, p.enteredAt);
+        if (error) { showRetroError('backfill-remove-error', error); return; }
+        expandedHistoryDates.add(p.key);
+        pendingBackfillRemoval = null;
+        closeModal('modal-backfill-remove');
+        renderHistory();
+        showToast('後日追記を取り消しました');
+      });
+
       document.getElementById('btn-open-history').addEventListener('click', function () {
+        expandedHistoryDates.clear();
         renderHistory();
         openModal('modal-history');
       });
